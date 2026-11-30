@@ -105,6 +105,32 @@ func TestEmptyMetricResponseKeepsStatsOnFieldlessFrame(t *testing.T) {
 	require.Contains(t, dr.Frames[0].Meta.Stats, data.QueryStat{FieldConfig: data.FieldConfig{DisplayName: statSummaryTotalBytesProcessed, Unit: "decbytes"}, Value: 12345})
 }
 
+func TestEmptyMetricResponseOmitsMissingByteCount(t *testing.T) {
+	run := func(summary string) *data.Frame {
+		body := []byte(`{"status": "success", "data": {"resultType": "vector", "result": [], "stats": {"summary": ` + summary + `}}}`)
+		query := lokiQuery{Expr: "count_over_time({app=\"foo\"}[1m])", QueryType: QueryTypeInstant, Direction: DirectionBackward, RefID: "A"}
+		dr, err := runQuery(context.Background(), makeMockedAPI(http.StatusOK, "application/json", body, nil), &query, ResponseOpts{}, backend.NewLoggerWith("logger", "test"))
+		require.NoError(t, err)
+		require.Len(t, dr.Frames, 1)
+		require.Nil(t, dr.Frames[0].Meta.Custom)
+		return dr.Frames[0]
+	}
+	statNames := func(f *data.Frame) []string {
+		names := []string{}
+		for _, s := range f.Meta.Stats {
+			names = append(names, s.DisplayName)
+		}
+		return names
+	}
+
+	omitted := run(`{"execTime": 0.001}`)
+	require.Contains(t, statNames(omitted), statSummaryExecTime)
+	require.NotContains(t, statNames(omitted), statSummaryTotalBytesProcessed)
+
+	zero := run(`{"execTime": 0.001, "totalBytesProcessed": 0}`)
+	require.Contains(t, zero.Meta.Stats, data.QueryStat{FieldConfig: data.FieldConfig{DisplayName: statSummaryTotalBytesProcessed, Unit: "decbytes"}, Value: 0})
+}
+
 func TestEmptyLogsResponseWithStatsKeepsLogsFrame(t *testing.T) {
 	body := []byte(`{
 		"status": "success",

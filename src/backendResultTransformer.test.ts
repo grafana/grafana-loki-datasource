@@ -179,6 +179,15 @@ describe('backendResultTransformer', () => {
     expect(result.data).toEqual([]);
   });
 
+  it('ignores a dropped frame without meta when reading the executed query', () => {
+    const noMeta: DataFrame = { refId: 'A', fields: [], length: 0 };
+    const response: DataQueryResponse = { data: [noMeta, { ...cloneDeep(inputFrame), refId: 'A' }] };
+
+    const result = transformBackendResult(response, [{ refId: 'A', expr: LOKI_EXPR }], []);
+
+    expect(result.data).toHaveLength(1);
+  });
+
   it('handle loki parsing errors', () => {
     const clonedFrame = cloneDeep(inputFrame);
     clonedFrame.fields[2] = {

@@ -315,6 +315,7 @@ const (
 	statSummaryTotalBytesProcessed     = "Summary: total bytes processed"
 	statSummaryTotalLinesProcessed     = "Summary: total lines processed"
 	statSummaryExecTime                = "Summary: exec time"
+	statChunkFilterRatio               = "Full-Text Index: chunk filter ratio"
 )
 
 func parseStats(frameMetaCustom interface{}) []data.QueryStat {
@@ -333,8 +334,13 @@ func parseStats(frameMetaCustom interface{}) []data.QueryStat {
 	if ok {
 		stats = append(stats,
 			makeStat(statSummaryBytesProcessedPerSecond, summary["bytesProcessedPerSecond"], "Bps"),
-			makeStat(statSummaryLinesProcessedPerSecond, summary["linesProcessedPerSecond"], ""),
-			makeStat(statSummaryTotalBytesProcessed, summary["totalBytesProcessed"], "decbytes"),
+			makeStat(statSummaryLinesProcessedPerSecond, summary["linesProcessedPerSecond"], ""))
+		// Queries are billed by this count, so a missing one must not read as zero.
+		switch summary["totalBytesProcessed"].(type) {
+		case float64, int:
+			stats = append(stats, makeStat(statSummaryTotalBytesProcessed, summary["totalBytesProcessed"], "decbytes"))
+		}
+		stats = append(stats,
 			makeStat(statSummaryTotalLinesProcessed, summary["totalLinesProcessed"], ""),
 			makeStat(statSummaryExecTime, summary["execTime"], "s"))
 	}
@@ -380,7 +386,7 @@ func parseStats(frameMetaCustom interface{}) []data.QueryStat {
 // hintStatus) can't be a QueryStat, see parseLoglineNotice.
 func parseLoglineStats(logline map[string]interface{}) []data.QueryStat {
 	return []data.QueryStat{
-		makeStat("Full-Text Index: chunk filter ratio", scaled(logline["chunkFilterRatio"], 100), "percent"),
+		makeStat(statChunkFilterRatio, scaled(logline["chunkFilterRatio"], 100), "percent"),
 		makeStat("Full-Text Index: planned chunks", logline["plannedChunks"], ""),
 		makeStat("Full-Text Index: scanned chunks", logline["scannedChunks"], ""),
 		makeStat("Full-Text Index: skipped requests", logline["skippedRequests"], ""),

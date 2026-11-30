@@ -159,7 +159,7 @@ export function transformBackendResult(
 
   const queryMap = new Map(
     queries.map((query) => {
-      const executedExpr = response.data.find((data) => data.refId === query.refId)?.meta.executedQueryString;
+      const executedExpr = dataFrames.find((frame) => frame.refId === query.refId)?.meta?.executedQueryString;
       const executedQuery = {
         ...query,
         expr: executedExpr ? getExpressionFromExecutedQuery(executedExpr) : query.expr,

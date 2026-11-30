@@ -332,6 +332,7 @@ func runSingleQuery(ctx context.Context, api *LokiAPI, query *lokiQuery, respons
 			if statsOnly == nil && frame.Meta != nil {
 				if stats := parseStats(frame.Meta.Custom); len(stats) > 0 {
 					frame.Meta.Stats = stats
+					frame.Meta.Custom = nil
 					statsOnly = frame
 				}
 			}
