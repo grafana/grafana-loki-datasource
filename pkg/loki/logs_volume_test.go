@@ -314,6 +314,21 @@ func TestLogsVolumeStatistics(t *testing.T) {
 	require.Equal(t, float64(2000), stats[4].Value)
 }
 
+func TestLogsVolumeKeepsStatsOfEmptyParts(t *testing.T) {
+	statsOnly := func(bytes float64) *backend.DataResponse {
+		frame := data.NewFrame("")
+		frame.Meta = &data.FrameMeta{Stats: []data.QueryStat{makeStat(statSummaryTotalBytesProcessed, bytes, "decbytes")}}
+		return &backend.DataResponse{Frames: data.Frames{frame}}
+	}
+	parts := []lokiQuery{{QueryType: QueryTypeRange, Step: time.Minute}, {QueryType: QueryTypeRange, Step: time.Minute}}
+
+	merged := mergeLogsVolumeResults(lokiQuery{Step: time.Minute}, parts, []*backend.DataResponse{statsOnly(100), statsOnly(50)})
+
+	require.Len(t, merged.Frames, 1)
+	require.Empty(t, merged.Frames[0].Fields)
+	require.Equal(t, []data.QueryStat{makeStat(statSummaryTotalBytesProcessed, float64(150), "decbytes")}, merged.Frames[0].Meta.Stats)
+}
+
 func FuzzLogsVolumeCoverage(f *testing.F) {
 	f.Add(uint32(30_000), uint32(180_000), uint32(60_000))
 	f.Add(uint32(123), uint32(866), uint32(100))

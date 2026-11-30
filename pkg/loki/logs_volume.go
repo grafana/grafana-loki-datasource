@@ -76,6 +76,9 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 				}
 			}
 			frame.Meta.Stats = nil
+			if len(frame.Fields) < 2 {
+				continue
+			}
 			if parts[i].QueryType == QueryTypeInstant {
 				setFieldTimes(frame.Fields[0], logsVolumeBucketTime(parts[i]))
 			}
@@ -113,6 +116,9 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 		if hasLinesRate && hasLinesTotal {
 			stats[linesRate].Value = stats[linesTotal].Value / stats[index].Value
 		}
+	}
+	if len(merged.Frames) == 0 && len(stats) > 0 {
+		merged.Frames = append(merged.Frames, data.NewFrame("").SetMeta(&data.FrameMeta{}))
 	}
 	if len(merged.Frames) > 0 {
 		merged.Frames[0].Meta.Stats = stats

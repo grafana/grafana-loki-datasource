@@ -161,6 +161,24 @@ describe('backendResultTransformer', () => {
     ).toBe(1);
   });
 
+  it('drops the field-less stats frame of an empty result', () => {
+    const statsOnly: DataFrame = {
+      refId: 'A',
+      name: 'Query statistics',
+      fields: [],
+      length: 0,
+      meta: { stats: [{ displayName: 'Summary: total bytes processed', value: 12345 }] },
+    };
+
+    const result = transformBackendResult(
+      { data: [statsOnly] },
+      [{ refId: 'A', expr: 'count_over_time({a="b"}[1m])' }],
+      []
+    );
+
+    expect(result.data).toEqual([]);
+  });
+
   it('handle loki parsing errors', () => {
     const clonedFrame = cloneDeep(inputFrame);
     clonedFrame.fields[2] = {
