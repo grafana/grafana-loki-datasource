@@ -314,6 +314,40 @@ func TestLogsVolumeStatistics(t *testing.T) {
 	require.Equal(t, float64(2000), stats[4].Value)
 }
 
+func TestLogsVolumeKeepsStatsOfEmptyParts(t *testing.T) {
+	statsOnly := func(bytes float64) *backend.DataResponse {
+		frame := data.NewFrame("")
+		frame.Meta = &data.FrameMeta{Stats: []data.QueryStat{makeStat(statSummaryTotalBytesProcessed, bytes, "decbytes")}}
+		return &backend.DataResponse{Frames: data.Frames{frame}}
+	}
+	parts := []lokiQuery{{QueryType: QueryTypeRange, Step: time.Minute}, {QueryType: QueryTypeRange, Step: time.Minute}}
+
+	merged := mergeLogsVolumeResults(lokiQuery{Step: time.Minute}, parts, []*backend.DataResponse{statsOnly(100), statsOnly(50)})
+
+	require.Len(t, merged.Frames, 1)
+	require.Empty(t, merged.Frames[0].Fields)
+	require.Equal(t, []data.QueryStat{makeStat(statSummaryTotalBytesProcessed, float64(150), "decbytes")}, merged.Frames[0].Meta.Stats)
+}
+
+func TestLogsVolumeOmitsChunkFilterRatioOfSeveralParts(t *testing.T) {
+	const ratio = "Full-Text Index: chunk filter ratio"
+	result := func(withSeries bool, percent float64) *backend.DataResponse {
+		frame := data.NewFrame("")
+		if withSeries {
+			frame = data.NewFrame("", data.NewField("Time", nil, []time.Time{time.Unix(60, 0)}), data.NewField("Value", nil, []float64{1}))
+		}
+		frame.Meta = &data.FrameMeta{Stats: []data.QueryStat{makeStat(ratio, percent, "percent"), makeStat(statSummaryTotalBytesProcessed, float64(10), "decbytes")}}
+		return &backend.DataResponse{Frames: data.Frames{frame}}
+	}
+	parts := []lokiQuery{{QueryType: QueryTypeRange, Step: time.Minute}, {QueryType: QueryTypeRange, Step: time.Minute}}
+
+	merged := mergeLogsVolumeResults(lokiQuery{Step: time.Minute}, parts, []*backend.DataResponse{result(false, 80), result(true, 60)})
+	require.Equal(t, []data.QueryStat{makeStat(statSummaryTotalBytesProcessed, float64(20), "decbytes")}, merged.Frames[0].Meta.Stats)
+
+	single := mergeLogsVolumeResults(lokiQuery{Step: time.Minute}, parts[:1], []*backend.DataResponse{result(true, 60)})
+	require.Contains(t, single.Frames[0].Meta.Stats, makeStat(ratio, float64(60), "percent"))
+}
+
 func FuzzLogsVolumeCoverage(f *testing.F) {
 	f.Add(uint32(30_000), uint32(180_000), uint32(60_000))
 	f.Add(uint32(123), uint32(866), uint32(100))

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix query stats missing for metric queries that return no data. The backend now keeps them on a field-less frame, and the frontend drops that frame so query splitting still sees an empty result.
 - Adds datasource configuration schema
 - Fix SQL expressions, alert rules, and API calls getting only 100 log lines when the query has no line limit. They now use the data source's Maximum lines setting, default 1,000, as panels do.
 - Fix: Restore POST queries through the Grafana data source proxy for instant queries, range queries, labels, label values, and series, with or without `/loki` in the data source URL. These routes require `datasources:query` permission; non-allowlisted writes remain blocked.

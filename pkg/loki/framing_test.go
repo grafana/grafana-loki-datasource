@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"github.com/grafana/grafana-plugin-sdk-go/experimental"
 
 	"github.com/stretchr/testify/require"
@@ -80,26 +81,54 @@ func TestSuccessResponse(t *testing.T) {
 	}
 }
 
-func TestEmptyMetricResponseWithStatsDropsQueryStatisticsFrame(t *testing.T) {
+func TestEmptyMetricResponseKeepsStatsOnFieldlessFrame(t *testing.T) {
 	body := []byte(`{
 		"status": "success",
 		"data": {
-			"resultType": "matrix",
+			"resultType": "vector",
 			"result": [],
 			"stats": {
 				"summary": {
 					"execTime": 0.001,
-					"totalBytesProcessed": 0,
+					"totalBytesProcessed": 12345,
 					"totalLinesProcessed": 0
 				}
 			}
 		}
 	}`)
-	query := lokiQuery{Expr: "count_over_time({app=\"foo\"}[1m])", Step: time.Second, QueryType: QueryTypeRange, Direction: DirectionBackward, RefID: "A"}
+	query := lokiQuery{Expr: "count_over_time({app=\"foo\"}[1m])", QueryType: QueryTypeInstant, Direction: DirectionBackward, RefID: "A"}
 
 	dr, err := runQuery(context.Background(), makeMockedAPI(http.StatusOK, "application/json", body, nil), &query, ResponseOpts{}, backend.NewLoggerWith("logger", "test"))
 	require.NoError(t, err)
-	require.Empty(t, dr.Frames)
+	require.Len(t, dr.Frames, 1)
+	require.Less(t, len(dr.Frames[0].Fields), 2)
+	require.Contains(t, dr.Frames[0].Meta.Stats, data.QueryStat{FieldConfig: data.FieldConfig{DisplayName: statSummaryTotalBytesProcessed, Unit: "decbytes"}, Value: 12345})
+}
+
+func TestEmptyMetricResponseOmitsMissingByteCount(t *testing.T) {
+	run := func(summary string) *data.Frame {
+		body := []byte(`{"status": "success", "data": {"resultType": "vector", "result": [], "stats": {"summary": ` + summary + `}}}`)
+		query := lokiQuery{Expr: "count_over_time({app=\"foo\"}[1m])", QueryType: QueryTypeInstant, Direction: DirectionBackward, RefID: "A"}
+		dr, err := runQuery(context.Background(), makeMockedAPI(http.StatusOK, "application/json", body, nil), &query, ResponseOpts{}, backend.NewLoggerWith("logger", "test"))
+		require.NoError(t, err)
+		require.Len(t, dr.Frames, 1)
+		require.Nil(t, dr.Frames[0].Meta.Custom)
+		return dr.Frames[0]
+	}
+	statNames := func(f *data.Frame) []string {
+		names := []string{}
+		for _, s := range f.Meta.Stats {
+			names = append(names, s.DisplayName)
+		}
+		return names
+	}
+
+	omitted := run(`{"execTime": 0.001}`)
+	require.Contains(t, statNames(omitted), statSummaryExecTime)
+	require.NotContains(t, statNames(omitted), statSummaryTotalBytesProcessed)
+
+	zero := run(`{"execTime": 0.001, "totalBytesProcessed": 0}`)
+	require.Contains(t, zero.Meta.Stats, data.QueryStat{FieldConfig: data.FieldConfig{DisplayName: statSummaryTotalBytesProcessed, Unit: "decbytes"}, Value: 0})
 }
 
 func TestEmptyLogsResponseWithStatsKeepsLogsFrame(t *testing.T) {
@@ -126,18 +155,13 @@ func TestEmptyLogsResponseWithStatsKeepsLogsFrame(t *testing.T) {
 	require.NotEqual(t, "Query statistics", dr.Frames[0].Name)
 }
 
-func TestEmptyMetricResponseWithStatsAndWarningsDropsPlaceholderFrame(t *testing.T) {
+func TestEmptyMetricResponseWithOnlyWarningsDropsPlaceholderFrame(t *testing.T) {
 	body := []byte(`{
 		"status": "success",
 		"warnings": ["Some logs may have been dropped by Adaptive Logs sampling"],
 		"data": {
 			"resultType": "matrix",
-			"result": [],
-			"stats": {
-				"summary": {
-					"execTime": 0.001
-				}
-			}
+			"result": []
 		}
 	}`)
 	query := lokiQuery{Expr: "count_over_time({app=\"foo\"}[1m])", Step: time.Second, QueryType: QueryTypeRange, Direction: DirectionBackward, RefID: "A"}

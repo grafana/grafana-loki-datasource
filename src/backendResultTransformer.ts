@@ -146,16 +146,20 @@ export function transformBackendResult(
   // in the typescript type, data is an array of basically anything.
   // we do know that they have to be dataframes, so we make a quick check,
   // this way we can be sure, and also typescript is happy.
-  const dataFrames = data.map((d) => {
-    if (!isDataFrame(d)) {
-      throw new Error('transformation only supports dataframe responses');
-    }
-    return d;
-  });
+  const dataFrames = data
+    .map((d) => {
+      if (!isDataFrame(d)) {
+        throw new Error('transformation only supports dataframe responses');
+      }
+      return d;
+    })
+    // The backend keeps a field-less frame with the stats of an empty result. Query splitting
+    // expects an empty result to have no frames.
+    .filter((frame) => frame.fields.length >= 2);
 
   const queryMap = new Map(
     queries.map((query) => {
-      const executedExpr = response.data.find((data) => data.refId === query.refId)?.meta.executedQueryString;
+      const executedExpr = dataFrames.find((frame) => frame.refId === query.refId)?.meta?.executedQueryString;
       const executedQuery = {
         ...query,
         expr: executedExpr ? getExpressionFromExecutedQuery(executedExpr) : query.expr,
