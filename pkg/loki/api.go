@@ -119,7 +119,11 @@ func addQueryLimitsHeader(query lokiQuery, req *http.Request) {
 	}
 }
 
-const queryGroupEstimatedBytesHeader = "X-Loki-Query-Group-Estimated-Bytes"
+const (
+	queryGroupFromHeader           = "X-Loki-Query-Group-From"
+	queryGroupToHeader             = "X-Loki-Query-Group-To"
+	queryGroupEstimatedBytesHeader = "X-Loki-Query-Group-Estimated-Bytes"
+)
 
 // addQueryGroupHeaders sends the range of the split query that this request
 // belongs to, so that Loki can gate and look up hints once for the whole query.
@@ -127,8 +131,8 @@ func addQueryGroupHeaders(query lokiQuery, req *http.Request) {
 	if query.QueryGroup == nil {
 		return
 	}
-	req.Header.Set("X-Loki-Query-Group-From", strconv.FormatInt(query.QueryGroup.From, 10))
-	req.Header.Set("X-Loki-Query-Group-To", strconv.FormatInt(query.QueryGroup.To, 10))
+	req.Header.Set(queryGroupFromHeader, strconv.FormatInt(query.QueryGroup.From, 10))
+	req.Header.Set(queryGroupToHeader, strconv.FormatInt(query.QueryGroup.To, 10))
 	if query.QueryGroup.EstimatedBytes != "" {
 		req.Header.Set(queryGroupEstimatedBytesHeader, query.QueryGroup.EstimatedBytes)
 	}
