@@ -11,20 +11,20 @@ replace github.com/hashicorp/memberlist => github.com/grafana/memberlist v0.3.1-
 
 require (
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
-	github.com/grafana/dsconfig/schema v0.0.13
-	github.com/grafana/dskit v0.0.0-20261104230502-5490ebb9aba4
-	github.com/grafana/grafana-plugin-sdk-go v0.298.0
-	github.com/grafana/grafana-prometheus-datasource/pkg/promlib v0.0.25
-	github.com/grafana/grafana/apps/scope v0.0.0-20261106150213-2ec4c98d1619
+	github.com/grafana/dsconfig/schema v0.0.14
+	github.com/grafana/dskit a27e2cbda866
+	github.com/grafana/grafana-plugin-sdk-go v0.303.3
+	github.com/grafana/grafana-prometheus-datasource/pkg/promlib v0.0.31
+	github.com/grafana/grafana/apps/scope d7c37f0bb063
 	github.com/grafana/loki/v3 v3.7.11
 	github.com/json-iterator/go v1.1.12
 	github.com/magefile/mage v1.17.2
 	github.com/prometheus/client_golang v1.25.0
-	github.com/prometheus/prometheus v0.315.1
+	github.com/prometheus/prometheus v0.316.0
 	github.com/stretchr/testify v1.12.1
-	go.opentelemetry.io/otel v1.47.0
-	go.opentelemetry.io/otel/trace v1.47.0
-	google.golang.org/grpc v1.85.0
+	go.opentelemetry.io/otel v1.48.0
+	go.opentelemetry.io/otel/trace v1.48.0
+	google.golang.org/grpc v1.85.1
 )
 
 require (
@@ -198,7 +198,7 @@ require (
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
