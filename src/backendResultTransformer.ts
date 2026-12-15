@@ -10,6 +10,7 @@ import {
 import { LokiQueryType } from './dataquery';
 import { getDerivedFields } from './getDerivedFields';
 import { makeTableFrames } from './makeTableFrames';
+import { QUERY_GROUP_FRAME_NAME } from './querySplitting';
 import { getExpressionFromExecutedQuery, getHighlighterExpressionsFromQuery } from './queryUtils';
 import { dataFrameHasLokiError } from './responseUtils';
 import { type DerivedFieldConfig, type LokiQuery } from './types';
@@ -154,8 +155,8 @@ export function transformBackendResult(
       return d;
     })
     // The backend keeps a field-less frame with the stats of an empty result. Query splitting
-    // expects an empty result to have no frames.
-    .filter((frame) => frame.fields.length >= 2);
+    // expects an empty result to have no frames, except the query group frame it reads estimates from.
+    .filter((frame) => frame.fields.length >= 2 || frame.name === QUERY_GROUP_FRAME_NAME);
 
   const queryMap = new Map(
     queries.map((query) => {

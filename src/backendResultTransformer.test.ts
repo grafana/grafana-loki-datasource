@@ -179,6 +179,25 @@ describe('backendResultTransformer', () => {
     expect(result.data).toEqual([]);
   });
 
+  it('keeps the query group frame of an empty result', () => {
+    const queryGroup: DataFrame = {
+      refId: 'A',
+      name: 'loki-query-group',
+      fields: [],
+      length: 0,
+      meta: { custom: { estimatedBytes: '1024' } },
+    };
+
+    const result = transformBackendResult(
+      { data: [queryGroup] },
+      [{ refId: 'A', expr: 'count_over_time({a="b"}[1m])' }],
+      []
+    );
+
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]).toMatchObject({ name: 'loki-query-group', meta: { custom: { estimatedBytes: '1024' } } });
+  });
+
   it('ignores a dropped frame without meta when reading the executed query', () => {
     const noMeta: DataFrame = { refId: 'A', fields: [], length: 0 };
     const response: DataQueryResponse = { data: [noMeta, { ...cloneDeep(inputFrame), refId: 'A' }] };
