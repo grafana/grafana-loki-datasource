@@ -323,15 +323,24 @@ func runSingleQuery(ctx context.Context, api *LokiAPI, query *lokiQuery, respons
 	}
 
 	kept := res.Frames[:0]
+	var statsOnly *data.Frame
+	hasData := false
 	for _, frame := range res.Frames {
 		if frame.Name == queryGroupFrameName {
 			kept = append(kept, frame)
 			continue
 		}
 		// Promlib creates field-less "Query statistics" / "Warnings" frames
-		// when Loki returns stats or notices but no series. That empty schema
-		// breaks frontend conventions, so drop those placeholders.
+		// when Loki returns stats or notices but no series. Drop them, except
+		// for one carrying the stats (see below).
 		if len(frame.Fields) < 2 {
+			if statsOnly == nil && frame.Meta != nil {
+				if stats := parseStats(frame.Meta.Custom); len(stats) > 0 {
+					frame.Meta.Stats = stats
+					frame.Meta.Custom = nil
+					statsOnly = frame
+				}
+			}
 			continue
 		}
 
@@ -341,6 +350,13 @@ func runSingleQuery(ctx context.Context, api *LokiAPI, query *lokiQuery, respons
 			return res, err
 		}
 		kept = append(kept, frame)
+		hasData = true
+	}
+	// A query that matches nothing still scans logs, and backend callers read
+	// what it scanned from the stats. The frontend drops this frame before
+	// query splitting sees it.
+	if !hasData && statsOnly != nil {
+		kept = append(kept, statsOnly)
 	}
 	res.Frames = kept
 

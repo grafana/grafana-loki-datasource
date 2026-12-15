@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix query stats missing for metric queries that return no data. The backend now keeps them on a field-less frame, and the frontend drops that frame so query splitting still sees an empty result.
+
 ## 13.2.6
 
 - Keep the autocomplete popup on screen in Code mode

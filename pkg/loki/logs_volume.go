@@ -65,6 +65,7 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 	series := make(map[data.Fingerprint]*data.Frame)
 	var stats []data.QueryStat
 	statIndexes := make(map[string]int)
+	ratioParts := 0
 	var queryGroupFrame *data.Frame
 	for i, result := range results {
 		for _, frame := range result.Frames {
@@ -73,6 +74,9 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 				continue
 			}
 			for _, stat := range frame.Meta.Stats {
+				if stat.DisplayName == statChunkFilterRatio {
+					ratioParts++
+				}
 				if index, ok := statIndexes[stat.DisplayName]; ok {
 					stats[index].Value += stat.Value
 				} else {
@@ -81,6 +85,9 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 				}
 			}
 			frame.Meta.Stats = nil
+			if len(frame.Fields) < 2 {
+				continue
+			}
 			if parts[i].QueryType == QueryTypeInstant {
 				setFieldTimes(frame.Fields[0], logsVolumeBucketTime(parts[i]))
 			}
@@ -118,6 +125,14 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 		if hasLinesRate && hasLinesTotal {
 			stats[linesRate].Value = stats[linesTotal].Value / stats[index].Value
 		}
+	}
+	// A ratio can't be summed, and the parts' counts aren't kept to recompute
+	// it, so leave it out like the frontend does when it merges responses.
+	if index, ok := statIndexes[statChunkFilterRatio]; ok && ratioParts > 1 {
+		stats = append(stats[:index], stats[index+1:]...)
+	}
+	if len(merged.Frames) == 0 && len(stats) > 0 {
+		merged.Frames = append(merged.Frames, data.NewFrame("").SetMeta(&data.FrameMeta{}))
 	}
 	if len(merged.Frames) > 0 {
 		merged.Frames[0].Meta.Stats = stats

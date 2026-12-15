@@ -308,7 +308,7 @@ function runSplitGroupedQueries(
 }
 
 export const LOADING_FRAME_NAME = 'loki-splitting-progress';
-const QUERY_GROUP_FRAME_NAME = 'loki-query-group';
+export const QUERY_GROUP_FRAME_NAME = 'loki-query-group';
 
 // Loki returns its size estimate for a query group on the group's first split, in a frame without fields.
 // The group's later splits send it back, so Loki gates them without estimating the group again.
