@@ -86,9 +86,6 @@ const getStyles = (theme: GrafanaTheme2, placeholder: string) => {
       borderRadius: theme.shape.radius.default,
       border: `1px solid ${theme.components.input.borderColor}`,
       width: '100%',
-      '.monaco-editor .suggest-widget': {
-        minWidth: '50%',
-      },
       overflow: 'hidden',
     }),
     placeholder: css({

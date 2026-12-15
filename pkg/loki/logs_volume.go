@@ -66,8 +66,13 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 	var stats []data.QueryStat
 	statIndexes := make(map[string]int)
 	ratioParts := 0
+	var queryGroupFrame *data.Frame
 	for i, result := range results {
 		for _, frame := range result.Frames {
+			if frame.Name == queryGroupFrameName {
+				queryGroupFrame = frame
+				continue
+			}
 			for _, stat := range frame.Meta.Stats {
 				if stat.DisplayName == statChunkFilterRatio {
 					ratioParts++
@@ -131,6 +136,9 @@ func mergeLogsVolumeResults(query lokiQuery, parts []lokiQuery, results []*backe
 	}
 	if len(merged.Frames) > 0 {
 		merged.Frames[0].Meta.Stats = stats
+	}
+	if queryGroupFrame != nil {
+		merged.Frames = append(merged.Frames, queryGroupFrame)
 	}
 	return merged
 }

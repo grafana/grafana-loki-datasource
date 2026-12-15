@@ -1,5 +1,5 @@
 import { expect, test } from '@grafana/plugin-e2e';
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 
 import { isCloudRun, resolveDataSourceUid } from './env';
 
@@ -24,6 +24,14 @@ function exploreUrl(dataSourceUid: string, expr: string, editorMode = 'code'): s
 
 async function navigateToExplore(page: Page, expr: string, editorMode = 'code') {
   await page.goto(exploreUrl(await resolveDataSourceUid(page), expr, editorMode));
+}
+
+async function rightEdgeOf(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error('Expected the element to be visible');
+  }
+  return box.x + box.width;
 }
 
 test.describe('Query editor', () => {
@@ -86,6 +94,30 @@ test.describe('Query editor', () => {
       }
 
       await expect(page.getByRole('radio', { name: 'Code' })).toBeChecked();
+    });
+
+    test('keeps the autocomplete popup inside the viewport while loading and after', async ({ page }) => {
+      const viewportWidth = 1280;
+      await page.setViewportSize({ width: viewportWidth, height: 800 });
+      await page.route('**/api/ds/query**', async (route) => {
+        if (route.request().postData()?.includes('loki-data-samples')) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+        await route.continue();
+      });
+      await navigateToExplore(page, 'sum(count_over_time({job="e2e-test"} | logfmt [5m])) by (app, lev)');
+
+      await page.getByRole('textbox', { name: 'Editor content;Press Alt+F1 for Accessibility Options.' }).click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Control+Space');
+
+      const popup = page.locator('.monaco-editor .suggest-widget.visible');
+      await expect(popup).toContainText('Loading', { useInnerText: true });
+      expect(await rightEdgeOf(popup)).toBeLessThanOrEqual(viewportWidth);
+
+      await expect(popup).not.toContainText('Loading', { useInnerText: true });
+      expect(await rightEdgeOf(popup)).toBeLessThanOrEqual(viewportWidth);
     });
   });
 

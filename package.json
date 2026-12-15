@@ -1,6 +1,6 @@
 {
   "name": "loki",
-  "version": "13.2.5",
+  "version": "13.2.6",
   "scripts": {
     "build": "webpack -c ./webpack.config.ts --env production",
     "dev": "webpack -w -c ./webpack.config.ts --env development",
