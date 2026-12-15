@@ -324,6 +324,7 @@ func runSingleQuery(ctx context.Context, api *LokiAPI, query *lokiQuery, respons
 
 	kept := res.Frames[:0]
 	var statsOnly *data.Frame
+	hasData := false
 	for _, frame := range res.Frames {
 		if frame.Name == queryGroupFrameName {
 			kept = append(kept, frame)
@@ -349,11 +350,12 @@ func runSingleQuery(ctx context.Context, api *LokiAPI, query *lokiQuery, respons
 			return res, err
 		}
 		kept = append(kept, frame)
+		hasData = true
 	}
 	// A query that matches nothing still scans logs, and backend callers read
 	// what it scanned from the stats. The frontend drops this frame before
 	// query splitting sees it.
-	if len(kept) == 0 && statsOnly != nil {
+	if !hasData && statsOnly != nil {
 		kept = append(kept, statsOnly)
 	}
 	res.Frames = kept
