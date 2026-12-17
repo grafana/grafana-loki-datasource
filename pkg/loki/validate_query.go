@@ -48,6 +48,11 @@ type ValidateQueryResponse struct {
 	IsError    bool        `json:"isError"`
 	Error      string      `json:"error"`
 	Statistics *QueryStats `json:"statistics"`
+	// WindowStart and WindowEnd are the span Loki reads for the query: the earliest start and the
+	// latest end of its selectors' windows, after startNs and endNs, each range vector and each
+	// offset are applied. They are not set when the query can't be read.
+	WindowStart *time.Time `json:"windowStart,omitempty"`
+	WindowEnd   *time.Time `json:"windowEnd,omitempty"`
 	// Query is the query as it is sent to Loki, with variables and scopes applied.
 	Query string `json:"query"`
 }
@@ -125,7 +130,23 @@ func ValidateQuery(ctx context.Context, lokiAPI *LokiAPI, req *backend.CallResou
 		total.Streams = saturatingAdd(total.Streams, s.Streams)
 		total.Entries = saturatingAdd(total.Entries, s.Entries)
 	}
-	return validateResponse(ValidateQueryResponse{IsValid: true, Statistics: &total, Query: query.Expr})
+	windowStart, windowEnd := windowSpan(windows)
+	return validateResponse(ValidateQueryResponse{IsValid: true, Statistics: &total, WindowStart: &windowStart, WindowEnd: &windowEnd, Query: query.Expr})
+}
+
+// windowSpan is the earliest start and the latest end of the windows, so a caller that checks how far
+// back or how long a query reads judges the widest span Loki reads.
+func windowSpan(windows []statsWindow) (start, end time.Time) {
+	start, end = windows[0].start, windows[0].end
+	for _, w := range windows[1:] {
+		if w.start.Before(start) {
+			start = w.start
+		}
+		if w.end.After(end) {
+			end = w.end
+		}
+	}
+	return start, end
 }
 
 // queryStatsWindows returns the selectors a query reads and the window of each.

@@ -157,6 +157,10 @@ func TestValidateQueryWindows(t *testing.T) {
 			resp, _, err := runValidateQuery(t, rt, tt.query)
 			require.NoError(t, err)
 			require.True(t, resp.IsValid)
+			require.NotNil(t, resp.WindowStart)
+			require.NotNil(t, resp.WindowEnd)
+			require.Equal(t, tt.wantStart, resp.WindowStart.UTC(), "the window is the one that was measured")
+			require.Equal(t, tt.wantEnd, resp.WindowEnd.UTC())
 
 			require.Len(t, rt.calls, 1)
 			require.Equal(t, stream, rt.calls[0].selector)
@@ -185,6 +189,16 @@ func TestValidateQuerySelectors(t *testing.T) {
 			`{b="2"}`: statsFrom.Add(-time.Hour),
 		}, starts)
 		require.Equal(t, &QueryStats{Bytes: 30, Chunks: 4, Streams: 3, Entries: 6}, resp.Statistics)
+		require.Equal(t, statsFrom.Add(-time.Hour), resp.WindowStart.UTC(), "the window starts at the earliest selector start")
+		require.Equal(t, statsTo, resp.WindowEnd.UTC(), "and ends at the latest selector end")
+	})
+
+	t.Run("the window spans selectors that read different times", func(t *testing.T) {
+		resp, _, err := runValidateQuery(t, &statsRoundTripper{}, statsQuery("A", `count_over_time({a="1"}[5m] offset 7d) / count_over_time({b="2"}[1m])`, "range", ""))
+		require.NoError(t, err)
+
+		require.Equal(t, statsFrom.Add(-7*24*time.Hour-5*time.Minute), resp.WindowStart.UTC())
+		require.Equal(t, statsTo, resp.WindowEnd.UTC(), "the later end is the selector with no offset")
 	})
 
 	t.Run("a window that is read twice is asked for and counted once", func(t *testing.T) {
@@ -229,6 +243,8 @@ func TestValidateQueryErrors(t *testing.T) {
 		require.True(t, resp.IsError)
 		require.NotEmpty(t, resp.Error)
 		require.Nil(t, resp.Statistics)
+		require.Nil(t, resp.WindowStart)
+		require.Nil(t, resp.WindowEnd)
 		require.Empty(t, rt.calls)
 	})
 
