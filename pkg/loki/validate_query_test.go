@@ -248,6 +248,20 @@ func TestValidateQueryErrors(t *testing.T) {
 		require.Empty(t, rt.calls)
 	})
 
+	t.Run("a query that reads nothing is valid, with no statistics and no call to Loki", func(t *testing.T) {
+		for name, expr := range map[string]string{"scalar": `vector(1)`, "empty": ``, "blank": "  \n"} {
+			rt := &statsRoundTripper{}
+			resp, raw, err := runValidateQuery(t, rt, statsQuery("A", expr, "range", ""))
+			require.NoError(t, err, name)
+			require.Equal(t, http.StatusOK, raw.Status, name)
+			require.True(t, resp.IsValid, name+": "+resp.Error)
+			require.False(t, resp.IsError, name)
+			require.Nil(t, resp.Statistics, name)
+			require.Nil(t, resp.WindowStart, name)
+			require.Empty(t, rt.calls, name)
+		}
+	})
+
 	t.Run("an invalid query type is reported in the response", func(t *testing.T) {
 		resp, raw, err := runValidateQuery(t, &statsRoundTripper{}, statsQuery("A", `{job="a"}`, "bogus", ""))
 		require.NoError(t, err)

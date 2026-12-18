@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,7 +41,8 @@ type QueryStats struct {
 }
 
 // ValidateQueryResponse reports how much data a query reads. IsError means the
-// query can't be read. Failing to reach Loki fails the call instead.
+// query can't be read. Statistics is unset when the query reads nothing, like
+// `vector(1)`. Failing to reach Loki fails the call instead.
 type ValidateQueryResponse struct {
 	IsValid    bool        `json:"isValid"`
 	IsError    bool        `json:"isError"`
@@ -101,9 +103,15 @@ func ValidateQuery(ctx context.Context, lokiAPI *LokiAPI, req *backend.CallResou
 	}
 	query := queries[0]
 
+	if strings.TrimSpace(query.Expr) == "" {
+		return validateResponse(ValidateQueryResponse{IsValid: true, Query: query.Expr})
+	}
 	windows, err := queryStatsWindows(query)
 	if err != nil {
 		return validateResponse(ValidateQueryResponse{IsError: true, Error: err.Error(), Query: query.Expr})
+	}
+	if len(windows) == 0 {
+		return validateResponse(ValidateQueryResponse{IsValid: true, Query: query.Expr})
 	}
 
 	distinct := map[string]statsWindow{}
@@ -142,7 +150,7 @@ func windowSpan(windows []statsWindow) (start, end time.Time) {
 	return start, end
 }
 
-// queryStatsWindows returns the selectors a query reads and the window of each.
+// queryStatsWindows returns the selectors a query reads and the window of each. It is empty for a query that reads none.
 func queryStatsWindows(query *lokiQuery) ([]statsWindow, error) {
 	expr, err := syntax.ParseExprWithoutValidation(query.Expr)
 	if err != nil {
@@ -150,15 +158,13 @@ func queryStatsWindows(query *lokiQuery) ([]statsWindow, error) {
 	}
 
 	if selector, ok := expr.(syntax.LogSelectorExpr); ok {
-		window, err := newStatsWindow(selector.Matchers(), query.Start, query.End)
-		if err != nil {
-			return nil, err
+		if len(selector.Matchers()) == 0 {
+			return nil, nil
 		}
-		return []statsWindow{window}, nil
+		return []statsWindow{newStatsWindow(selector.Matchers(), query.Start, query.End)}, nil
 	}
 
 	var windows []statsWindow
-	var walkErr error
 	expr.Walk(func(e syntax.Expr) bool {
 		logRange, ok := e.(*syntax.LogRangeExpr)
 		if !ok {
@@ -172,27 +178,15 @@ func queryStatsWindows(query *lokiQuery) ([]statsWindow, error) {
 		if query.QueryType == QueryTypeInstant {
 			start = query.End
 		}
-		window, err := newStatsWindow(logRange.Left.Matchers(), shiftBack(start, lookback), shiftBack(end, logRange.Offset))
-		if err != nil {
-			walkErr = err
-			return false
+		if matchers := logRange.Left.Matchers(); len(matchers) > 0 {
+			windows = append(windows, newStatsWindow(matchers, shiftBack(start, lookback), shiftBack(end, logRange.Offset)))
 		}
-		windows = append(windows, window)
 		return false
 	})
-	if walkErr != nil {
-		return nil, walkErr
-	}
-	if len(windows) == 0 {
-		return nil, backend.DownstreamError(fmt.Errorf("query reads no log selector"))
-	}
 	return windows, nil
 }
 
-func newStatsWindow(matchers []*labels.Matcher, start, end time.Time) (statsWindow, error) {
-	if len(matchers) == 0 {
-		return statsWindow{}, backend.DownstreamError(fmt.Errorf("query has no stream selector"))
-	}
+func newStatsWindow(matchers []*labels.Matcher, start, end time.Time) statsWindow {
 	// Loki cannot read before the Unix epoch, and a window that ends before it starts is empty.
 	if start.Before(time.Unix(0, 0)) {
 		start = time.Unix(0, 0)
@@ -200,7 +194,7 @@ func newStatsWindow(matchers []*labels.Matcher, start, end time.Time) (statsWind
 	if end.Before(start) {
 		end = start
 	}
-	return statsWindow{selector: (&syntax.MatchersExpr{Mts: matchers}).String(), start: start, end: end}, nil
+	return statsWindow{selector: (&syntax.MatchersExpr{Mts: matchers}).String(), start: start, end: end}
 }
 
 // shiftBack moves t back by d. A negative d, as in "offset -1h", moves it forward.
