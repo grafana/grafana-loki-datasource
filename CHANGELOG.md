@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a `validateQuery` resource that returns how much data a query reads and the time span it reads it over, for callers like the Query Gateway.
 - Fix query stats missing for metric queries that return no data. The backend now keeps them on a field-less frame, and the frontend drops that frame so query splitting still sees an empty result.
 
 ## 13.2.6

@@ -186,6 +186,15 @@ func callResource(ctx context.Context, req *backend.CallResourceRequest, sender 
 			plog.FromContext(ctx).Error("Failed to get suggestions from loki", "err", err)
 			return err
 		}
+	} else if req.Method == http.MethodPost && strings.EqualFold(req.Path, "validateQuery") {
+		// validateQuery returns the stats of the data a query reads.
+		rawLokiResponse, err = ValidateQuery(ctx, api, req, dsInfo.MaxLines, isFeatureEnabled(ctx, flagLogQLScope))
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			plog.FromContext(ctx).Error("Failed to validate query with loki", "err", err)
+			return err
+		}
 	} else {
 		rawLokiResponse, err = api.RawQuery(ctx, lokiURL)
 		if err != nil {
