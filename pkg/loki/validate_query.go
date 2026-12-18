@@ -39,8 +39,8 @@ type QueryStats struct {
 	Entries int64 `json:"entries"`
 }
 
-// ValidateQueryResponse is how much data a query reads. IsError means the query
-// can't be read. Failing to reach Loki fails the call instead.
+// ValidateQueryResponse reports how much data a query reads. IsError means the
+// query can't be read. Failing to reach Loki fails the call instead.
 type ValidateQueryResponse struct {
 	IsValid    bool        `json:"isValid"`
 	IsError    bool        `json:"isError"`
