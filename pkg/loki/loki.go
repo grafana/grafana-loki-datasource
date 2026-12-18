@@ -187,8 +187,7 @@ func callResource(ctx context.Context, req *backend.CallResourceRequest, sender 
 			return err
 		}
 	} else if req.Method == http.MethodPost && strings.EqualFold(req.Path, "validateQuery") {
-		// validateQuery returns the index stats of the data a query reads, over the
-		// window the plugin reads, so callers don't have to resolve the window themselves.
+		// validateQuery returns the stats of the data a query reads.
 		rawLokiResponse, err = ValidateQuery(ctx, api, req, dsInfo.MaxLines, isFeatureEnabled(ctx, flagLogQLScope))
 		if err != nil {
 			span.RecordError(err)

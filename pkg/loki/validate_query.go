@@ -19,9 +19,8 @@ import (
 
 const validateQueryConcurrency = 4
 
-// ValidateQueryRequest is the request body for the validateQuery resource. Query
-// is the query as the query editor sends it, with intervalMs, so the window is
-// resolved by the same code that runs it.
+// ValidateQueryRequest is the body of the validateQuery resource. Query is the
+// editor's query JSON, including intervalMs.
 type ValidateQueryRequest struct {
 	Query json.RawMessage   `json:"query"`
 	Range backend.TimeRange `json:"range"`
@@ -40,25 +39,23 @@ type QueryStats struct {
 	Entries int64 `json:"entries"`
 }
 
-// ValidateQueryResponse reports whether the query is valid and how much data it
-// reads. A query that can't be read is IsError with a message, and the call
-// still succeeds. A call that can't reach Loki fails.
+// ValidateQueryResponse is how much data a query reads. IsError means the query
+// can't be read. Failing to reach Loki fails the call instead.
 type ValidateQueryResponse struct {
 	IsValid    bool        `json:"isValid"`
 	IsError    bool        `json:"isError"`
 	Error      string      `json:"error"`
 	Statistics *QueryStats `json:"statistics"`
-	// WindowStart and WindowEnd are the span Loki reads for the query: the earliest start and the
-	// latest end of its selectors' windows, after startNs and endNs, each range vector and each
-	// offset are applied. They are not set when the query can't be read.
+	// WindowStart and WindowEnd are the span Loki reads: the earliest start and
+	// latest end across the query's selectors. Unset on error.
 	WindowStart *time.Time `json:"windowStart,omitempty"`
 	WindowEnd   *time.Time `json:"windowEnd,omitempty"`
 	// Query is the query as it is sent to Loki, with variables and scopes applied.
 	Query string `json:"query"`
 }
 
-// indexStatsResponse is Loki's index/stats response. The fields are pointers so
-// that a response without them is an error and not an estimate of zero.
+// indexStatsResponse is Loki's index/stats response. Pointers, so a missing
+// field is an error and not 0.
 type indexStatsResponse struct {
 	Bytes   *int64 `json:"bytes"`
 	Chunks  *int64 `json:"chunks"`
@@ -77,11 +74,8 @@ func (w statsWindow) key() string {
 	return fmt.Sprintf("%s|%d|%d", w.selector, w.start.UnixNano(), w.end.UnixNano())
 }
 
-// ValidateQuery returns the index stats for the data a query reads. The query is
-// judged on the window Loki reads and not on the request range: each range
-// vector is widened by its interval and moved back by its offset, and the
-// scopes, startNs and endNs, and $__auto and $__interval are resolved as they
-// are when the query runs.
+// ValidateQuery returns the index stats for the window a query reads, resolved
+// the same way as when the query runs.
 func ValidateQuery(ctx context.Context, lokiAPI *LokiAPI, req *backend.CallResourceRequest, fallbackMaxLines int, logqlScopesEnabled bool) (RawLokiResponse, error) {
 	var body ValidateQueryRequest
 	if err := json.Unmarshal(req.Body, &body); err != nil {
@@ -134,8 +128,7 @@ func ValidateQuery(ctx context.Context, lokiAPI *LokiAPI, req *backend.CallResou
 	return validateResponse(ValidateQueryResponse{IsValid: true, Statistics: &total, WindowStart: &windowStart, WindowEnd: &windowEnd, Query: query.Expr})
 }
 
-// windowSpan is the earliest start and the latest end of the windows, so a caller that checks how far
-// back or how long a query reads judges the widest span Loki reads.
+// windowSpan is the earliest start and latest end of the windows.
 func windowSpan(windows []statsWindow) (start, end time.Time) {
 	start, end = windows[0].start, windows[0].end
 	for _, w := range windows[1:] {
@@ -172,9 +165,8 @@ func queryStatsWindows(query *lokiQuery) ([]statsWindow, error) {
 			return true
 		}
 
-		// A range vector read at time t covers (t - offset - interval, t - offset].
-		// An instant query is read at its end only, and a range query at every
-		// step from its start to its end.
+		// A range vector read at t covers (t - offset - interval, t - offset].
+		// An instant query reads at its end only, a range query at every step.
 		lookback := saturatingAddDuration(logRange.Interval, logRange.Offset)
 		start, end := query.Start, query.End
 		if query.QueryType == QueryTypeInstant {
