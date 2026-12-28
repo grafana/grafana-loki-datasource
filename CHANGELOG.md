@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 13.2.8
+
+- Validate the path prefix for label suggestions requests to prevent path traversals.
 
 ## 13.2.7
 
