@@ -8,6 +8,18 @@ if (!global.MessageChannel) {
   global.MessageChannel = MessageChannel;
 }
 
+// jsdom has no URL.canParse, which @braintree/sanitize-url uses
+if (!URL.canParse) {
+  URL.canParse = (url, base) => {
+    try {
+      new URL(url, base);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
 global.React = React;
 
 const mockIntersectionObserver = jest.fn().mockImplementation((callback) => ({
