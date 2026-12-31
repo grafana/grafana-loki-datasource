@@ -59,6 +59,13 @@ export function escapeLabelValueInSelector(labelValue: string, selector?: string
     : escapeLabelValueInExactSelector(labelValue);
 }
 
+/**
+ * Escapes the value of an ad hoc filter so that it matches literally. Regex values are left as the user typed them.
+ */
+export function escapeAdHocFilterValue({ operator, value }: { operator: string; value: string }): string {
+  return isRegexSelector(operator) ? value : escapeLabelValueInExactSelector(value);
+}
+
 export function isRegexSelector(selector?: string) {
   if (selector && (selector.includes('=~') || selector.includes('!~'))) {
     return true;

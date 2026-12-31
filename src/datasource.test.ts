@@ -2231,6 +2231,12 @@ describe('LokiDatasource', () => {
     });
   });
 
+  const adHocFilterEscapingCases = [
+    { filter: { key: 'dir', operator: '=', value: 'C:\\nginx\\logs' }, streamSelector: '{dir="C:\\\\nginx\\\\logs"}' },
+    { filter: { key: 'title', operator: '=', value: 'say "hi"' }, streamSelector: '{title="say \\"hi\\""}' },
+    { filter: { key: 'dir', operator: '=~', value: 'C:\\\\nginx.+' }, streamSelector: '{dir=~"C:\\\\nginx.+"}' },
+  ];
+
   describe('getTagKeys', () => {
     it('should pass timeRange and filters to the request', async () => {
       const ds = createLokiDatasource();
@@ -2255,6 +2261,17 @@ describe('LokiDatasource', () => {
       await ds.getTagKeys({ filters, timeRange: mockTimeRange });
       expect(spy).toHaveBeenCalledWith({ streamSelector: '{foo=~"abc|def", foo2="bar2"}', timeRange: mockTimeRange });
     });
+
+    it.each(adHocFilterEscapingCases)(
+      'should send $filter.value as $streamSelector',
+      async ({ filter, streamSelector }) => {
+        const ds = createLokiDatasource();
+        const spy = jest.spyOn(ds.languageProvider, 'fetchLabels').mockResolvedValue([]);
+
+        await ds.getTagKeys({ filters: [filter], timeRange: mockTimeRange });
+        expect(spy).toHaveBeenCalledWith({ streamSelector, timeRange: mockTimeRange });
+      }
+    );
 
     it('should pass empty stream selector when no filters', async () => {
       const ds = createLokiDatasource();
@@ -2281,6 +2298,17 @@ describe('LokiDatasource', () => {
         timeRange: mockTimeRange,
       });
     });
+
+    it.each(adHocFilterEscapingCases)(
+      'should send $filter.value as $streamSelector',
+      async ({ filter, streamSelector }) => {
+        const ds = createLokiDatasource();
+        const spy = jest.spyOn(ds.languageProvider, 'fetchLabelValues').mockResolvedValue([]);
+
+        await ds.getTagValues({ key: 'label1', filters: [filter], timeRange: mockTimeRange });
+        expect(spy).toHaveBeenCalledWith('label1', { streamSelector, timeRange: mockTimeRange });
+      }
+    );
 
     it('should pass empty stream selector when no filters', async () => {
       const ds = createLokiDatasource();
