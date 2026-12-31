@@ -63,7 +63,7 @@ import { transformBackendResult } from './backendResultTransformer';
 import { LokiAnnotationsQueryEditor } from './components/AnnotationsQueryEditor';
 import { placeHolderScopedVars } from './components/monaco-query-field/monaco-completion-provider/validation';
 import { LokiQueryType, SupportingQueryType } from './dataquery';
-import { escapeLabelValueInSelector, getLokiLabelTypeFromFrame, isRegexSelector } from './languageUtils';
+import { escapeAdHocFilterValue, escapeLabelValueInSelector, getLokiLabelTypeFromFrame } from './languageUtils';
 import { labelNamesRegex, labelValuesRegex } from './migrations/variableQueryMigrations';
 import {
   addLabelFormatToQuery,
@@ -839,7 +839,7 @@ export class LokiDatasource
   async getTagKeys(options?: DataSourceGetTagKeysOptions<LokiQuery>): Promise<MetricFindValue[]> {
     let streamSelector = '{}';
     for (const filter of options?.filters ?? []) {
-      streamSelector = addLabelToQuery(streamSelector, filter.key, filter.operator, filter.value);
+      streamSelector = addLabelToQuery(streamSelector, filter.key, filter.operator, escapeAdHocFilterValue(filter));
     }
     const result = await this.languageProvider.fetchLabels({ timeRange: options?.timeRange, streamSelector });
     return result.map((value: string) => ({ text: value }));
@@ -856,7 +856,7 @@ export class LokiDatasource
   async getTagValues(options: DataSourceGetTagValuesOptions<LokiQuery>): Promise<MetricFindValue[]> {
     let streamSelector = '{}';
     for (const filter of options?.filters ?? []) {
-      streamSelector = addLabelToQuery(streamSelector, filter.key, filter.operator, filter.value);
+      streamSelector = addLabelToQuery(streamSelector, filter.key, filter.operator, escapeAdHocFilterValue(filter));
     }
     const result = await this.languageProvider.fetchLabelValues(options.key, {
       timeRange: options.timeRange,
@@ -1164,13 +1164,7 @@ export class LokiDatasource
     let expr = replaceVariables(queryExpr);
 
     expr = adhocFilters.reduce((acc: string, filter: { key: string; operator: string; value: string }) => {
-      const { key, operator } = filter;
-      let { value } = filter;
-      if (!isRegexSelector(operator)) {
-        // We want to escape special characters in value for non-regex selectors to match the same char in the log line as the user types in the input
-        value = escapeLabelValueInSelector(value, operator);
-      }
-      return addLabelToQuery(acc, key, operator, value);
+      return addLabelToQuery(acc, filter.key, filter.operator, escapeAdHocFilterValue(filter));
     }, expr);
 
     return returnVariables(expr);
